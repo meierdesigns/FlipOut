@@ -1,5 +1,4 @@
-// Shop tab secrets (shipped with the game). A tab listed here stays hidden until the secret obstacle in that stage was hit.
-// Format: { <tab>: { stage: <1..number of stages>, obs: 'bumper' | 'block' | 'brick' | 'boss', idx: <optional exact obstacle> } }, tab: 0 UPS, 1 LOOK, 2 GFX, 3 CHEAT, 4 HARD
-// A stage cluster can get another background: "bgmap": { '<cluster scene id>': '<background scene id>' }
-// Tabs that are not listed are always visible. Edit it in the dev mode (F9 in the game, local only) and paste the exported text here.
-window.FLIPPOUT_SECRETS = {};
+// Generated from flippout-secrets.json by itch/build.py — edit the JSON or SAVE from DEV.
+// Format: { "<tab>": { "stage": <1..N>, "obs": "bumper"|"block"|"brick"|"boss", "idx": <optional> } }, tab 0 UPS … 4 HARD
+// Optional: "bgmap": { "<cluster>": "<background>" }
+window.FLIPPOUT_SECRETS = {"0":{"stage":6,"obs":"bumper","idx":4},"1":{"stage":8,"obs":"boss","idx":0},"2":{"stage":30,"obs":"bumper","idx":3},"3":{"stage":10,"obs":"bumper","idx":5},"4":{"stage":11,"obs":"bumper","idx":8}};

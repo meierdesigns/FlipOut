@@ -1,11 +1,29 @@
 """Backend: HTTP server and routes. Combines data (backend.*) and presentation (frontend.*)."""
-import html, re
+import html, json, re
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
-from .paths import STATIC_ROUTES
+from .paths import ROOT, STATIC_ROUTES
 from . import content, theme as themes
 from frontend.shell import shell
 from frontend.workspace import workspace
+
+FLIPPOUT_SECRETS_JSON = ROOT / "games" / "flippout" / "flippout-secrets.json"
+FLIPPOUT_SECRETS_JS = ROOT / "games" / "flippout" / "flippout-secrets.js"
+
+def _save_flippout_secrets(raw: bytes):
+    """DEV-only: write shop-secret placements into the project folder."""
+    data = json.loads(raw.decode("utf-8") or "{}")
+    if not isinstance(data, dict):
+        raise ValueError("secrets must be a JSON object")
+    pretty = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    FLIPPOUT_SECRETS_JSON.write_text(pretty, encoding="utf-8")
+    FLIPPOUT_SECRETS_JS.write_text(
+        "// Generated from flippout-secrets.json (DEV SAVE / itch/build.py).\n"
+        "window.FLIPPOUT_SECRETS = %s;\n"
+        % json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    return data
 
 def _theme_ctx():
     t = themes.load_theme()
@@ -27,9 +45,23 @@ def render_page(path):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path != "/apps":
+        url = self.path.split("?")[0]
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))
+        if url == "/games/flippout/flippout-secrets.json":
+            try:
+                data = _save_flippout_secrets(body)
+            except (ValueError, json.JSONDecodeError) as e:
+                return self.send_error(400, str(e))
+            out = json.dumps({"ok": True, "secrets": data}, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+            return
+        if url != "/apps":
             return self.send_error(404)
-        v = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
+        v = parse_qs(body.decode("utf-8"))
         try:
             content.save_page(v.get("title", [""])[0].strip(), v.get("slug", [""])[0].strip().lower(), v.get("snippet", [""])[0].strip())
         except ValueError as e:

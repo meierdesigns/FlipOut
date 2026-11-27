@@ -130,7 +130,7 @@
     if(tutHelpT>0) tutHelpI=(tutHelpI+1)%all.length; else tutHelpI=state==='tee'?0:Math.min(all.length-1,S.tee.length);
     tutHelpTxt=L(all[tutHelpI].s); tutHelpT=600; }
   function tutSay(){ return tutHelpT>0?tutHelpTxt:null; }
-  function drawTeacher(){ var tx=4, ty=160+Math.round(Math.sin(tick*0.07)*1), talk=!!tutSay(), R=function(a,b,w,h,c){ if(typeof c==='string'){ g.fillStyle=qcol(c); g.fillRect(tx+a,ty+b,w,h); } else box(tx+a,ty+b,w,h,c); };
+  function drawTeacher(noT){ if(tutEnterT<999&&!noT) tutEnterT++; var ent=Math.min(1,tutEnterT/50), walk=ent<1, tx=Math.round(-26+30*ent), ty=160+(walk?((tutEnterT>>2)&1):Math.round(Math.sin(tick*0.07)*1)), talk=!!tutSay(), R=function(a,b,w,h,c){ if(typeof c==='string'){ g.fillStyle=qcol(c); g.fillRect(tx+a,ty+b,w,h); } else box(tx+a,ty+b,w,h,c); };
     var SK='#e8c8ac', SKD='#c29c7c', SU='#16161a', SUL='#30303a', SH='#ececec', GR='#a8a8a8';
     // old butler: bald, grey hair at the sides, thin glasses, black suit
     R(-1,30,7,3,'#0a0a0a'); R(8,30,7,3,'#0a0a0a'); R(0,31,4,1,'#2a2a2e'); R(9,31,4,1,'#2a2a2e'); R(1,23,5,8,'#101013'); R(8,23,5,8,'#101013'); R(6,24,2,5,'#08080a'); // shoes, trousers
@@ -156,9 +156,16 @@
     box(bx-1,by-1,w+2,h+2,0); box(bx,by,w,h,1); box(10,by+h,9,1,0); box(11,by+h+1,7,1,0); box(12,by+h+2,5,1,0); box(11,by+h,7,1,1); box(12,by+h+1,5,1,1); // bubble + tail towards the teacher
     lines.forEach(function(l,j){ txt(l,bx+4,by+4+j*8,0); }); g.globalAlpha=1; }
   function tutDone(){ try{ return localStorage.golfTutDone==='1'||!!loadSave(); }catch(e){ return true; } } // existing players with a save skip the tutorial
-  function startTutorial(n){ tut=n||1; skipT=SKIPLEN; tutTeeT=tutPlayT=0; tutHelpT=0; tutHelpI=-1; tutHelpT=0; tutHelpI=-1; startLv=1; mapPick=false; init(true); state='tee'; msg=L('TUTORIAL')+' '+tut+'/'+TUT.length; msgT=90; }
+  function startTutorial(n){ tut=n||1; tutEnterT=0; tutBoard=0; tutBoardT=0; tutDone=false; skipT=SKIPLEN; tutTeeT=tutPlayT=0; tutHelpT=0; tutHelpI=-1; tutHelpT=0; tutHelpI=-1; startLv=1; mapPick=false; init(true); state='tee'; msg=L('TUTORIAL')+' '+tut+'/'+TUT.length; msgT=90; }
   function finishTut(){ tut=0; try{ localStorage.golfTutDone='1'; }catch(e){} var sv0=loadSave(); if(sv0&&sv0.lv) applySave(sv0); mapPick=true; mapNote=''; mapSel=0; mapScroll=0; mapFollow=true; mapT=0; mapAnim=false; state='map'; }
-  function tutNext(){ tut++; skipT=SKIPLEN; tutTeeT=tutPlayT=0; if(tut>TUT.length){ finishTut(); return; } seedN++; layout(); reset(); msg=L('TUTORIAL')+' '+tut+'/'+TUT.length; msgT=90; }
+  function tutNext(){ tut++; skipT=SKIPLEN; tutTeeT=tutPlayT=0; if(tut>TUT.length){ finishTut(); return; } tutBoard=tutLesson()?0:3; tutBoardT=0; tutDone=false; seedN++; layout(); reset(); msg=L('TUTORIAL')+' '+tut+'/'+TUT.length; msgT=90; }
+  var ballSpawnT=0;
+  function drawSpawnFx(){ if(ballSpawnT<=0||!ball) return; ballSpawnT--; var k=1-ballSpawnT/36, bx=ball.x, by=ball.y, a, i; // sparks fly in, a ring opens, a flash at the start
+    for(i=0;i<10;i++){ a=i*0.628+tick*0.05; var rr=20*(1-k)+2; box(Math.round(bx+Math.cos(a)*rr),Math.round(by+Math.sin(a)*rr*0.8),2,2,(i&1)?14:4); }
+    var rg=3+k*13; for(a=0;a<20;a++) if((a+tick)&1) box(Math.round(bx+Math.cos(a*0.314)*rg),Math.round(by+Math.sin(a*0.314)*rg),1,1,k<0.5?1:14);
+    if(ballSpawnT>26){ disc(bx|0,by|0,5,1); } else if(ballSpawnT>18) disc(bx|0,by|0,3,14); }
+  function tutLesson(){ return {1:'charge',2:'right',3:'catch'}[tut]||null; } // every tutorial map explains one thing on the butler's board
+  function tutFocus(){ return !!tutLesson()&&tutBoard<3; } // the butler's board is in focus
   function skipRect(){ return {x:W-42,y:10,w:34,h:10}; }
   function LV(){ if(tut) return TUT[tut-1]; var n=lvNum()-1, base=LEVELS[n%LEVELS.length], lap=Math.floor(n/LEVELS.length);
     return {name:base.name,scene:base.scene,b:base.b+lap,mv:Math.min(0.9,base.mv+lap*0.1),rows:base.boss?0:Math.min(7,base.rows+(base.pat==='full'||base.pat==='checker'?lap:0)),pat:base.pat,par:base.par,sh:base.boss?[]:base.sh.concat(lap>0?['bar']:[]),path:base.path,boss:!!base.boss}; }
@@ -219,7 +226,7 @@
     if(!own[it.id]){ if(gold<it.c) return; gold-=it.c; own[it.id]=1; msg=it.n+L(' BOUGHT'); msgT=90; }
     if(isSt) setStyle(it.id); else setQual(it.id); saveGame(); }
   var shopPg=0, shopPosF=0, shopWheelT=0, shopDrag=false; // shopPg = top visible row (scrollbar instead of pages)
-  // ===== shop tab secrets: tabs stay hidden until a secret obstacle in a configured stage was hit (configured in flippout-secrets.js, editable in the dev mode) =====
+  // ===== shop tab secrets: tabs stay hidden until a secret obstacle in a configured stage was hit (flippout-secrets.json → build → flippout-secrets.js; editable in the dev mode) =====
   var TABN=['UPS','LOOK','GFX','CHEAT','HARD'], tabsOpen={}, secObjs=[], DEVH=window.FLIPPOUT_DEV||null;
   try{ tabsOpen=JSON.parse(localStorage.golfTabs||'{}')||{}; }catch(e){}
   function secCfg(){ return (DEVH&&DEVH.secrets&&DEVH.secrets())||window.FLIPPOUT_SECRETS||{}; } // {tab:{stage:1..N,obs:'bumper'|'block'|'brick'}}
@@ -483,7 +490,7 @@
     var uy=144; btn(PX,uy,48,'MARK:'+(DEVH.mark()?'ON':'OFF'),DEVH.mark()?4:11,function(){ DEVH.toggle('mark'); },'SHOW WHERE THE SECRETS SIT IN THE FIELD');
     btn(PX+50,uy,49,'ALL:'+(DEVH.showAll()?'ON':'OFF'),DEVH.showAll()?4:11,function(){ DEVH.toggle('showAll'); },'PREVIEW: SHOW ALL LOCKED SHOP TABS AND BACKGROUNDS IN THE GAME');
     btn(PX,uy+10,48,'RELOCK',11,function(){ tabsOpen={}; bgOpen={}; tabsSave(); },'LOCK ALL TABS AND BACKGROUNDS AGAIN TO TEST THE UNLOCKING');
-    btn(PX+50,uy+10,49,'EXPORT',14,function(){ var tx=DEVH.exportText(); (navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(function(){ alert('Copied. Paste it into flippout-secrets.js'); },function(){ prompt('Copy this into flippout-secrets.js:',tx); }); },'COPY THE SETTINGS. PASTE THEM INTO FLIPPOUT-SECRETS.JS FOR THE RELEASE');
+    btn(PX+50,uy+10,49,'SAVE',14,function(){ var p=(DEVH.saveToProject||DEVH.downloadSecrets)(); Promise.resolve(p).then(function(){ devMsg='SAVED TO PROJECT'; devMsgT=150; },function(err){ devMsg='SAVE FAILED - RUN APP.PY'; devMsgT=180; console.error(err); }); },'WRITE GAMES/FLIPPOUT/FLIPPOUT-SECRETS.JSON (+ .JS) ON THE LOCAL SERVER. THEN RUN BUILD.PY FOR THE DEPLOY ZIP');
     var sure=tick<devConfirm;
     btn(PX,uy+20,48,'RESET STAGE',2,function(){ DEVH.clearStage(lookIdx); devSel=null; devRelook(); },'RESET THIS STAGE: REMOVES ALL SECRETS (SHOP TABS AND BACKGROUND UNLOCKS) HIDDEN IN STAGE '+lookIdx);
     btn(PX+50,uy+20,49,sure?'SURE? CLICK':'RESET ALL',sure?4:2,function(){ if(tick<devConfirm){ devConfirm=0; DEVH.discard(); flatMap={}; try{ localStorage.removeItem('golfFlatMap'); }catch(e){} devSel=null; devScSel=null; devOpenSc={}; devAllStages=false; devBgMode=false; devRelook(); } else devConfirm=tick+240; },'RESET EVERYTHING YOU CHANGED IN THE STAGE EDITOR (SECRETS, STAGE CLUSTER BACKGROUNDS, FLAT/HORIZON VIEWS, MARK/ALL SWITCHES). CLICK TWICE. UNLOCKED PROGRESS IS KEPT (USE RELOCK)');
@@ -523,9 +530,10 @@
     pv.guides.forEach(function(gd){ var gl=Math.max(1,Math.round(Math.hypot(gd.x2-gd.x1,gd.y2-gd.y1)*ps)); for(var gi=0;gi<=gl;gi++) box(PX(gd.x1+(gd.x2-gd.x1)*gi/gl),PY(gd.y1+(gd.y2-gd.y1)*gi/gl),1,1,3); });
     pv.bumpers.forEach(function(bp){ disc(PX(bp.x),PY(bp.y),S(bp.r),bp.gild?4:13); }); if(pv.boss) box(PX(W/2-22),PY(34),S(44),S(28),2);
     if(hl&&((tick>>2)&1)){ var o=null, k=hl.obs; if(k==='boss') o={x:W/2-22,y:34,w:44,h:28}; else { var arr=k==='bumper'?pv.bumpers:(k==='block'?pv.blocks:pv.bricks); o=arr&&arr[hl.idx]; } if(o){ var ox,oy,ow,oh; if(k==='bumper'){ ox=PX(o.x-o.r)-1; oy=PY(o.y-o.r)-1; ow=S(o.r*2)+2; oh=ow; } else { ox=PX(o.x)-1; oy=PY(o.y)-1; ow=S(o.w)+2; oh=S(o.h)+2; } box(ox,oy,ow,1,14); box(ox,oy+oh-1,ow,1,14); box(ox,oy,1,oh,14); box(ox+ow-1,oy,1,oh,14); } } }
-  function drawDevTip(){ var tp=devTipTxt; if(tp){ var words=tp.split(' '), lns=[], cur3=''; words.forEach(function(wd){ if((cur3+' '+wd).trim().length>30){ lns.push(cur3); cur3=wd; } else cur3=(cur3+' '+wd).trim(); }); if(cur3) lns.push(cur3);
-      var th=devTipThumb, ps=0.36, tmw=th?Math.round(W*ps):0, tmh=th?Math.round(190*ps)+10:0, tw=0; lns.forEach(function(l3){ tw=Math.max(tw,l3.length); }); var bw3=Math.max(tw*4,tmw)+8, bh3=lns.length*7+6+tmh, bx3=Math.round(Math.max(2,Math.min(W-bw3-2,mx-bw3-4))), by3=Math.round(Math.max(2,Math.min(H-bh3-2,my+8))); bevel(bx3,by3,bw3,bh3,0,11,12); lns.forEach(function(l3,li){ txt(l3,bx3+4,by3+4+li*7,1); });
-      if(th){ var ty=by3+4+lns.length*7+2; txt(L('STAGE ')+th.stage+' - '+String(LEVELS[th.stage-1].name).slice(0,16),bx3+4,ty,4); drawPvMini(stagePreview(th.stage),bx3+4,ty+8,ps,th); } } } // tooltip of the hovered dev button (with a small picture of the stage): drawn last so it lies over everything
+  function drawDevTip(){ var tp=devTipTxt; if(!mouseIn||!tp) return; // hide cursor tip when the mouse is outside the canvas
+    var words=tp.split(' '), lns=[], cur3=''; words.forEach(function(wd){ if((cur3+' '+wd).trim().length>30){ lns.push(cur3); cur3=wd; } else cur3=(cur3+' '+wd).trim(); }); if(cur3) lns.push(cur3);
+    var th=devTipThumb, ps=0.36, tmw=th?Math.round(W*ps):0, tmh=th?Math.round(190*ps)+10:0, tw=0; lns.forEach(function(l3){ tw=Math.max(tw,l3.length); }); var bw3=Math.max(tw*4,tmw)+8, bh3=lns.length*7+6+tmh, bx3=Math.round(Math.max(2,Math.min(W-bw3-2,mx-bw3-4))), by3=Math.round(Math.max(2,Math.min(H-bh3-2,my+8))); bevel(bx3,by3,bw3,bh3,0,11,12); lns.forEach(function(l3,li){ txt(l3,bx3+4,by3+4+li*7,1); });
+    if(th){ var ty=by3+4+lns.length*7+2; txt(L('STAGE ')+th.stage+' - '+String(LEVELS[th.stage-1].name).slice(0,16),bx3+4,ty,4); drawPvMini(stagePreview(th.stage),bx3+4,ty+8,ps,th); } } // tooltip of the hovered dev button (with a small picture of the stage): drawn last so it lies over everything
   function drawLook(){ var N=LEVELS.length, lv=LEVELS[lookIdx-1], cl=(tick>>4)&1;
     bevel(8,13,W-16,15,12,11,15); var scl=[]; LEVELS.forEach(function(q){ if(scl.indexOf(q.scene)<0) scl.push(q.scene); }); var t1=(DEVH&&devAllStages)?L('STAGE ')+lookIdx+'/'+N+' - '+lv.name:pickMode?L('START STAGE ')+lookIdx+L(' OF ')+N+' - '+lv.name:L('BACKGROUND ')+(scl.indexOf(lv.scene)+1)+L(' OF ')+scl.length+' - '+(SCN[bgFor(lv.scene)]||bgFor(lv.scene)); var vwx=26+L(flatFor(lv.scene)?'VIEW: FLAT':'VIEW: HORIZON').length*4+10+8, tx1=Math.max(((W-t1.length*4)/2)|0,vwx); t1=t1.slice(0,Math.max(0,Math.floor((W-24-tx1)/4))); txtS(t1,tx1,18,4,1); // title never runs under the view button or the arrow
     for(var k=0;k<6;k++){ box(14+k,20-k+(k>3?0:0),1,2*k+1-(k>5?0:0)>0?1:1,cl?4:1); }
@@ -636,24 +644,71 @@
   var HC_DORF={wall:'#c98a52',wallL:'#e3ad74',wallD:'#8a5630',plank:'#aa7140',planks:3,roof:'#b8402f',roofL:'#d85d44',roofD:'#7a2a1f',trim:'#f3e6c8',glow:'#ffd868',glowL:'#fff3b8',doorc:'#5a3418',doorL:'#7a4a28',stone:'#8e867c'};
   var HC_SALOON={wall:'#b87a45',wallL:'#d99d65',wallD:'#7a4a28',plank:'#9a6234',planks:3,roof:'#6a4426',roofD:'#3c2514',trim:'#f1deb0',sign:'#f2dfa6',signL:'#fff1c6',letters:'#8a3a22',glow:'#ffd868',glowL:'#fff3b8',doorc:'#4a2a14',doorL:'#6a3e20',stone:'#8e867c'};
   // ===== tutorial wall screens: a looping demo of charging the bar (hold = bowl bends + meter fills, release = ball shoots up and breaks a brick) =====
-  function tutScreen(x,y,label,kind){ var SW=120, SH=76, t=tick%300, tens=0, held=false, rel=0;
+  // the board demo uses the same bending as the real bar: target bulge tt, spring kk, max step wm (charge = bowl, mouse up = arch, release = strike that snaps up)
+  var tdm={bulge:0,ten:0,s:0,bx:0,by:0,vx:0,vy:0,fly:false,gone:false,ang:0,p:1,last:-1}, TDLOOP=360;
+  function tdAim(){ return Math.sin(tick*0.025)*0.45; } // the demo player sways the aim a little
+  function tutDemoStep(){ var d=tdm, t=tick%TDLOOP, tt=0, kk=0.2, wm=1.2; if(d.last===tick) return; d.last=tick;
+    if(t===0){ d.bulge=0; d.ten=0; d.s=0; d.fly=false; d.gone=false; d.bx=0; d.by=0; }
+    if(t>=20&&t<90) d.s=(t-20)/70; else if(t>=90&&t<150) d.s=1-2*(t-90)/60; else if(t>=150&&t<200) d.s=-1+2*(t-150)/50;
+    if(t>=20&&t<200){ tt=-14*d.s; d.ten=Math.abs(d.s); }
+    else if(t>=200&&t<212){ if(t===200){ d.p=Math.max(0.15,d.ten); d.ang=tdAim(); var sp=1.2+2.4*d.p; d.fly=true; d.vx=Math.sin(d.ang)*sp; d.vy=-Math.cos(d.ang)*sp; } tt=6+16*d.p; kk=0.4; wm=2+3*d.p; d.ten=0; d.s=0; }
+    else { d.ten=0; d.s=0; }
+    d.bulge+=Math.max(-wm,Math.min(wm,(tt-d.bulge)*kk));
+    if(d.fly&&!d.gone){ d.bx+=d.vx; d.by+=d.vy; if(d.by<-60||Math.abs(d.bx)>90) d.gone=true; } // the shot leaves the screen
+    if(t===290){ d.fly=false; d.gone=false; d.bx=0; d.by=0; } } // a few seconds later a new ball appears on the bar
+  var tdc={bulge:0,ten:0,s:0,bx:0,by:-44,vx:0,vy:0,fly:false,gone:false,held:false,p:1,last:-1};
+  function tdcStep(){ var d=tdc, t=tick%TDLOOP, tt=0, kk=0.2, wm=1.2; if(d.last===tick) return; d.last=tick; // catch demo: charge before the ball lands, it sticks in the bowl, aim, let go
+    if(t===0){ d.bulge=0; d.s=0; d.ten=0; d.by=-44; d.bx=0; d.held=false; d.fly=false; d.gone=false; }
+    if(t>=30&&t<230){ d.s=Math.min(0.6,(t-30)/90); tt=-14*d.s; d.ten=d.s; }
+    else if(t>=230&&t<242){ if(t===230){ d.p=Math.max(0.15,d.ten); var an=tdAim(), sp=1.2+2.4*d.p; d.fly=true; d.held=false; d.bx=0; d.by=0; d.vx=Math.sin(an)*sp; d.vy=-Math.cos(an)*sp; } tt=6+16*d.p; kk=0.4; wm=2+3*d.p; d.ten=0; d.s=0; }
+    else { d.ten=0; d.s=0; }
+    d.bulge+=Math.max(-wm,Math.min(wm,(tt-d.bulge)*kk));
+    if(!d.held&&!d.fly){ if(t<110) d.by=-44+44*(t/110); else { d.by=0; d.held=true; } }
+    if(d.fly&&!d.gone){ d.bx+=d.vx; d.by+=d.vy; if(d.by<-60||Math.abs(d.bx)>90) d.gone=true; } }
+  var tdLive=-999;
+  function tutBoardScreen(x,y,les){ var SW=120, SH=76, t=tick%TDLOOP, d=tdm, i, u, yy; les=les||'charge'; tutDemoStep(); tdcStep();
+    // the player does it himself: the board mirrors the real bar live (same bending, tension, aim and ball), otherwise the demo loop plays
+    var act=teeHeld||K.s||K.l||K.r||Math.abs(bulge)>0.6||(state==='play'&&!ball.gone&&!ball.held); if(act) tdLive=tick; var live=tick-tdLive<150;
+    var B, TEN, HELD, AIMA, showAim, bpos=null, cap, moff=0;
+    var cxm=x+80, by=y+44;
+    if(live){ HELD=teeHeld||K.s||K.l||K.r; B=bulge; TEN=state==='tee'?(teeHeld?power:0):(chV||0); AIMA=state==='tee'?aim:Math.max(-1.3,Math.min(1.3,aim+(ball.ca||0)));
+      var onBar=state==='tee'||ball.held; showAim=onBar&&(HELD||state==='tee');
+      if(onBar) bpos={x:cxm+Math.round((ball.x-(cx+co))*0.6),y:Math.round(by-3-B*0.6)}; else if(!ball.gone) bpos={x:Math.round(cxm+(ball.x-(cx+co))*0.6),y:Math.round(by-3+(ball.y-(fl[0].py-5))*0.6),fly:true};
+      cap=HELD?[L('YOU CHARGE: ')+Math.round(TEN*100)+'%',B<-0.6?L('BOWL - LET GO TO STRIKE'):(B>0.6?L('ARCH - MOUSE DOWN = BOWL'):L('KEEP HOLDING'))]:(onBar?[L('YOUR TURN'),L('HOLD LEFT CLICK OR SPACE')]:[L('NICE SHOT!'),L('A NEW BALL WILL APPEAR')]); }
+    else if(les==='catch'){ var c2=tdc; HELD=t>=30&&t<230; B=c2.bulge; TEN=c2.ten; AIMA=tdAim(); showAim=c2.held;
+      if(!c2.fly) bpos={x:cxm,y:Math.round(by-3-B*0.6+c2.by),pop:t<16}; else if(!c2.gone) bpos={x:Math.round(cxm+c2.bx),y:Math.round(by-3+c2.by),fly:true,vx:c2.vx,vy:c2.vy};
+      cap=t<30?[L('THE BALL COMES DOWN'),L('GET READY')]:(t<110?[L('CHARGE BEFORE IT LANDS'),L('HOLD CLICK OR SPACE')]:(t<170?[L('CAUGHT! IT STICKS'),L('TENSION OVER 30 PERCENT')]:(t<230?[L('AIM: MOUSE OR A D'),L('KEEP HOLDING')]:(t<300?[L('LET GO = SHOOT'),L('THE BALL FLIES OFF')]:[L('A NEW BALL COMES'),L('TRY IT YOURSELF')])))); }
+    else { HELD=t>=20&&t<200; B=d.bulge; TEN=d.ten; AIMA=tdAim(); showAim=!d.fly&&t<200;
+      if(!d.fly) bpos={x:cxm,y:Math.round(by-3-B*0.6),pop:t>=290&&t<310}; else if(!d.gone) bpos={x:Math.round(cxm+d.bx),y:Math.round(by-3+d.by),fly:true,vx:d.vx,vy:d.vy};
+      moff=(t>=90&&t<150)?-Math.round(3*Math.min(1,(t-90)/20)):((t>=150&&t<200)?-3+Math.round(3*Math.min(1,(t-150)/20)):0);
+      cap=les==='right'?(t<20?[L('IN PLAY BOTH BUTTONS CHARGE'),L('LEFT CLICK OR RIGHT CLICK')]:(t<90?[L('HOLD RIGHT CLICK = BOWL'),L('THE SAME AS LEFT CLICK')]:(t<150?[L('MOUSE UP = ARCH'),L('RIGHT BUTTON HELD')]:(t<200?[L('MOUSE DOWN = BOWL AGAIN'),L('THE TENSION STAYS')]:(t<240?[L('LET GO = STRIKE!'),L('RIGHT OR LEFT - BOTH WORK')]:[L('AT THE TEE ONLY LEFT CLICK'),L('OR SPACE LAUNCHES THE BALL')])))))
+        :(t<20?[L('AIM WITH THE MOUSE'),L('A D OR ARROWS MOVE THE BAR')]:(t<90?[L('HOLD = BAR BENDS (BOWL)'),L('HOLD LEFT CLICK OR SPACE')]:(t<150?[L('MOUSE UP = ARCH'),L('WHILE HOLDING - MOUSE ONLY')]:(t<200?[L('MOUSE DOWN = BOWL AGAIN'),L('THE TENSION STAYS')]:(t<240?[L('LET GO = STRIKE!'),L('MORE TENSION = FASTER BALL')]:(t<290?[L('THE BALL FLIES OFF'),L('INTO THE STAGE')]:[L('A NEW BALL APPEARS'),L('AIM AND CHARGE AGAIN')])))))); }
     box(x-3,y-3,SW+6,SH+6,12); box(x-3,y-3,SW+6,1,11); box(x-3,y-3,1,SH+6,11); box(x-3,y+SH+2,SW+6,1,0); box(x+SW+2,y-3,1,SH+6,0); box(x,y,SW,SH,15); box(x+SW/2-10,y+SH+3,20,2,12); box(x+SW/2-16,y+SH+5,32,1,0); // monitor + stand
-    txt(label,x+4,y+3,8); txt(L('HOW TO CHARGE'),x+SW-4-L('HOW TO CHARGE').length*4,y+3,11);
-    if(t>=40&&t<170){ tens=(t-40)/130; held=true; } else if(t>=170&&t<184){ rel=(t-170)/14; }
-    var cxm=x+80, by=y+58, bulge=held?-tens*9:(rel>0?2*(1-rel):0), col=held?(tens>0.7?2:(tens>0.35?4:14)):1, i, u, yy;
-    // input icon: mouse (left button lights up) or the space bar (is pressed down)
-    if(kind==='m'){ box(x+9,y+24,14,22,11); box(x+10,y+25,12,20,12); box(x+15,y+25,1,8,0); box(x+10,y+33,12,1,0); if(held) box(x+10,y+25,5,8,2); else box(x+10,y+25,5,8,13); }
-    else { var pd=held?1:0; box(x+5,y+30+pd,30,9,11); box(x+6,y+31+pd,28,7,held?7:12); txt('SPACE',x+9,y+33+pd,1); box(x+5,y+39,30,1,0); }
-    txt(held?L('HOLD'):(t<40?L('AIM'):(t<200?L('LET GO!'):L('BOOM'))),x+6,y+50,held?4:(t<40?11:14));
-    // bricks at the top of the demo
-    for(i=0;i<5;i++){ var gone=t>=204&&(i===2), bx2=cxm-24+i*11; if(!gone) box(bx2,y+20,9,4,i===2?4:2); else if(t<226) box(bx2+((t-204)>>1)%3,y+20+((t-204)>>2),2,2,4); }
-    // bar (bowl while charging, snaps up on release) + ball
-    for(i=-30;i<=30;i++){ u=i/30; yy=Math.round(by-bulge*(1-u*u)); box(cxm+i,yy,1,2,col); }
-    var ballY=by-4-(bulge<0?-bulge*1:bulge*0.5);
-    if(t>=170){ var lt=t-170; if(lt<34){ ballY=by-4-lt*0.95; for(i=1;i<7;i++) box(cxm,ballY+i*3,1,1,(i<4)?1:11); } else ballY=y+30+Math.min(24,(lt-34)*0.6); }
-    disc(cxm,Math.round(ballY),2,1); box(cxm-1,Math.round(ballY)-1,1,1,11);
-    box(cxm-30,y+SH-7,60,4,12); box(cxm-29,y+SH-6,Math.floor(58*tens),2,col); txt(Math.round(tens*100)+'%',cxm+33,y+SH-7,col); }
-  function drawTutScreens(){ g.globalAlpha=0.8; tutScreen(14,86,L('MOUSE'),'m'); tutScreen(166,86,L('KEYBOARD'),'s'); g.globalAlpha=1; }
+    var ttl=live?L('LIVE - THAT IS YOU'):({charge:L('HOW TO CHARGE THE BAR'),right:L('THE RIGHT MOUSE BUTTON'),catch:L('HOW TO CATCH THE BALL')}[les]); txt(ttl,x+((SW-ttl.length*4)>>1),y+3,live?4:11); if(live&&((tick>>4)&1)) disc(x+8,y+5,2,2);
+    // inputs: the mouse (button lights up, moves up / down) and the space bar
+    box(x+9,y+13+moff,12,18,11); box(x+10,y+14+moff,10,16,12); box(x+14,y+14+moff,1,7,0); box(x+10,y+21+moff,10,1,0); if(les==='right'&&!live){ box(x+10,y+14+moff,4,7,13); box(x+15,y+14+moff,5,7,HELD?2:13); } else box(x+10,y+14+moff,4,7,HELD?2:13);
+    if(!live&&t>=90&&t<150&&((tick>>3)&1)) txt('^',x+24,y+15,4); if(!live&&t>=150&&t<200&&((tick>>3)&1)) txt('V',x+24,y+22,4);
+    if(les==='right'&&!live){ txt(L('RIGHT'),x+6,y+36,HELD?4:11); txt(L('BUTTON'),x+6,y+42,HELD?4:11); } else { var kd=HELD?1:0, kc=(!live&&t>=90&&t<200)?12:(HELD?7:12); box(x+4,y+35+kd,32,8,11); box(x+5,y+36+kd,30,6,kc); txt('SPACE',x+10,y+37+kd,HELD?1:11); }
+    // demo field: the bending bar, the aim line, the ball and the tension meter
+    var col=HELD?(TEN>0.7?2:(TEN>0.35?4:14)):1;
+    for(i=-30;i<=30;i++){ u=i/30; yy=Math.round(by-B*0.6*(1-u*u)); box(cxm+i,yy,1,2,col); } box(cxm-32,by-1,2,4,11); box(cxm+31,by-1,2,4,11);
+    g.save(); g.beginPath(); g.rect(x+40,y+9,SW-41,50); g.clip();
+    if(showAim&&bpos){ var len=(HELD?14+34*TEN:22), ph=(tick*0.35)%2; for(var k=0;k<14;k++){ var dd=(k+ph*0.5)*5; if(dd<5||dd>len) continue; var ax=Math.round(bpos.x+Math.sin(AIMA)*dd), ay=Math.round(bpos.y-Math.cos(AIMA)*dd); box(ax-1,ay-1,3,3,0); box(ax,ay,1,1,((k+((tick>>2)&1))%2)?(HELD?col:1):1); } } // the same marching aim line as in the game
+    if(bpos&&bpos.fly){ if(bpos.vy<0) for(i=1;i<6;i++) box(Math.round(bpos.x-bpos.vx*i*1.5),Math.round(bpos.y-bpos.vy*i*1.5),1,1,i<3?1:11); disc(bpos.x,bpos.y,2,1); box(bpos.x-1,bpos.y-1,1,1,11); }
+    g.restore();
+    if(bpos&&!bpos.fly){ disc(bpos.x,bpos.y,2,1); box(bpos.x-1,bpos.y-1,1,1,11); if(bpos.pop&&((tick>>1)&1)){ disc(bpos.x,bpos.y,5,4); disc(bpos.x,bpos.y,4,15); disc(bpos.x,bpos.y,2,1); } }
+    box(cxm-30,y+55,60,3,12); box(cxm-30,y+55,Math.floor(60*TEN),3,col); txt(Math.round(TEN*100)+'%',cxm+33,y+54,col);
+    box(x+3,y+60,SW-6,14,0); txt(cap[0],x+6,y+62,4); txt(cap[1],x+6,y+68,11); }
+  var tutEnterT=999, tutBoard=3, tutBoardT=0, tutOkR=null, TUT_READ=320; // tutBoard: 0 butler walks in, 1 board shown, 2 board slides away, 3 gone
+  var tutCloseR=null, tutDone=false;
+  function tutSuccess(){ if(tutFocus()&&!tutDone){ tutDone=true; msg=L('WELL DONE! NOW CLOSE THE BOARD'); msgT=170; } } // the player did the exercise: the close brick appears
+  function tutCloseBoard(){ if(tutBoard===0||tutBoard===1){ tutBoard=2; tutBoardT=0; tutOkR=null; if(tutCloseR) burst(tutCloseR.x+13,tutCloseR.y+5,8,2); tutCloseR=null; } } // the close brick ends the board at any time
+  function tutBoardOk(){ if(tutBoard===1&&tutBoardT>TUT_READ){ tutBoard=2; tutBoardT=0; tutOkR=null; } }
+  function drawTutBoard(){ tutOkR=null; tutCloseR=null; if(tutBoard===3) return; tutBoardT++; if(tutBoard===0){ if(tutEnterT>55){ tutBoard=1; tutBoardT=0; } return; }
+    var ap=tutBoard===1?Math.min(1,tutBoardT/20):1-Math.min(1,tutBoardT/20); if(tutBoard===2&&tutBoardT>=20){ tutBoard=3; return; }
+    var SC=1.5, bx=60, by=26+Math.round((1-ap)*90); g.globalAlpha=ap; g.save(); g.translate(bx,by); g.scale(SC,SC); tutBoardScreen(0,0,tutLesson()); g.restore(); g.globalAlpha=1; // shown 1.5x bigger
+    if(tutBoard===1&&tutDone){ var cr={x:bx+180-26,y:by-13,w:28,h:10}, ch=mouseIn&&hit(cr), cb=ch?4:((tick>>4)&1?2:3); tutCloseR=cr; box(cr.x-1,cr.y-1,cr.w+2,cr.h+2,0); box(cr.x,cr.y,cr.w,cr.h,cb); box(cr.x,cr.y,cr.w,1,1); box(cr.x,cr.y+cr.h-1,cr.w,1,12); txt(L('CLOSE'),cr.x+4,cr.y+3,ch?0:1); } // close brick: click it or hit it with the ball
+    if(tutBoard===1&&tutBoardT>TUT_READ){ var r={x:bx+58,y:by+126,w:64,h:12}, hh=mouseIn&&hit(r); tutOkR=r; bevel(r.x,r.y,r.w,r.h,hh?4:((tick>>4)&1?7:12),hh?14:11,hh?2:15); var ok=L('GOT IT - ENTER'); txt(ok,r.x+((r.w-ok.length*4)>>1),r.y+4,hh?0:1); } } // the player confirms, then the butler puts the board away
   function drawLandmark(sc,x,y,k){ g.save(); g.translate(x|0,y|0); g.scale(k,k);
     function R(c,a,b,w,h){ g.fillStyle=qcol(c); g.fillRect(a,b,w,h); }
     function C(c,cx2,cy2,r){ g.fillStyle=qcol(c); for(var yy=-r;yy<=r;yy++){ var xx=Math.round(Math.sqrt(r*r-yy*yy)); g.fillRect(cx2-xx,cy2+yy,xx*2+1,1); } }
@@ -1046,7 +1101,7 @@
     game.querySelectorAll('[data-bare]').forEach(function(b){ b.addEventListener('click',function(){ if(fsEl()) exitFull(); else if(b.classList.contains('amiga-bare')) enterFull(); else setBare(!document.body.classList.contains('golf-bare')); }); b.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); });
     window.addEventListener('keydown',function(e){ if(e.key==='F3'){ e.preventDefault(); dbgCol=!dbgCol; } if(e.key==='F2'){ e.preventDefault(); setBare(!document.body.classList.contains('golf-bare')); } });
   })();
-  window.addEventListener('keydown',function(e){ var rk=e.key, EK=(e.target&&e.target.matches&&e.target.matches('input,textarea'))?rk:canon(rk);
+  window.addEventListener('keydown',function(e){ if(tutOkR&&!paused&&(e.key==='Enter')){ e.preventDefault(); tutBoardOk(); return; } var rk=e.key, EK=(e.target&&e.target.matches&&e.target.matches('input,textarea'))?rk:canon(rk);
     if(tut&&(EK==='h'||EK==='H')&&!paused&&(state==='tee'||state==='play')){ e.preventDefault(); tutHelp(); return; } // H = ask the teacher
     if(paused){ var kp=EK, pi=pauseItems(); e.preventDefault(); if(pauseView===2&&pauseCap>=0){ if(rk==='Escape') pauseCap=-1; else if(rk!=='Shift'&&rk!=='Control'&&rk!=='Alt'&&rk!=='Meta'){ kAssign(ACT[pauseCap].id,pauseSlot,rk); pauseCap=-1; } return; } if(kIs(kp,'back')){ if(pauseView){ pauseView=pauseView===2?1:0; pauseSel=0; } else resumeGame(); } else if((kp==='ArrowLeft'||kp==='a'||kp==='A')&&pi[pauseSel]&&pi[pauseSel].l) pi[pauseSel].l(); else if((kp==='ArrowRight'||kp==='d'||kp==='D')&&pi[pauseSel]&&pi[pauseSel].r) pi[pauseSel].r(); else if(kp==='ArrowUp'||kp==='w'||kp==='W') pauseSel=(pauseSel+pi.length-1)%pi.length; else if(kp==='ArrowDown'||kp==='s'||kp==='S') pauseSel=(pauseSel+1)%pi.length; else if(kp==='Enter'||kp===' ') pi[Math.min(pauseSel,pi.length-1)].f(); return; }
     if(kIs(EK,'back')&&!ambient&&(state==='tee'||state==='play'||state==='capt')){ e.preventDefault(); setPause(true); return; }
@@ -1117,9 +1172,10 @@
   function locked(){ return document.pointerLockElement===cv; }
   document.addEventListener('pointerlockchange',function(){ lockSkip=0; lastPX=null; });
   function track(e){ var rc=cv.getBoundingClientRect();
-    if(locked()){ if(lockSkip>0||Math.abs(e.movementX)>250||Math.abs(e.movementY)>250){ if(lockSkip>0) lockSkip--; return; } mx=Math.max(0,Math.min(W,mx+e.movementX*msens*W/rc.width)); my=Math.max(0,Math.min(H,my+e.movementY*msens*H/rc.height)); }
+    if(locked()){ if(lockSkip>0||Math.abs(e.movementX)>250||Math.abs(e.movementY)>250){ if(lockSkip>0) lockSkip--; return; } mx=Math.max(0,Math.min(W,mx+e.movementX*msens*W/rc.width)); my=Math.max(0,Math.min(H,my+e.movementY*msens*H/rc.height)); mouseIn=e.pointerType!=='touch'; return; }
     else if(paused||(state!=='play'&&state!=='tee')){ mx=(e.clientX-rc.left)/rc.width*W; my=(e.clientY-rc.top)/rc.height*H; }
-    mouseIn=e.pointerType!=='touch'; }
+    var inside=e.clientX>=rc.left&&e.clientX<=rc.right&&e.clientY>=rc.top&&e.clientY<=rc.bottom;
+    mouseIn=e.pointerType!=='touch'&&inside; if(!mouseIn){ devTipTxt=''; devTipThumb=null; } }
   var lastPX=null, lastPY=null; // bar follows the mouse only relatively: no jump on spawn or when entering the play state
   function dragTo(e){ var skipMv=lockSkip>0; track(e); // track() counts lockSkip down, so remember it beforehand
     if(paused){ for(var ph=0;ph<pauseR.length;ph++) if(hit(pauseR[ph])) pauseSel=ph; return; }
@@ -1182,6 +1238,7 @@
     if(inMenu&&!(ambient&&!(state==='shop'&&!ambFull))&&e.pointerType==='mouse'&&e.button!==0){ track(e); if(e.button===2) menuBack(); return; } // menus: only the left button confirms, right button goes back
     if(paused){ track(e); var pi2=pauseItems(); for(var pq=0;pq<pi2.length;pq++) if(hit(pauseR[pq])){ pauseSel=pq; pi2[pq].f(); break; } return; } if(state==='victory'){ for(var vq2=0;vq2<3;vq2++) if(hit(vicR[vq2])){ vicSel=vq2; vicAct(vq2); return; } return; } if(state==='win'){ if(winT<WINLEN-45) winT=1; return; } if(ambient&&!(state==='shop'&&!ambFull)){ if(ambFull) exitToTitle(); else toggleAuto(); return; } if(state==='look'){ dragTo(e); var N4=LEVELS.length; if(lookBackR&&hit(lookBackR)){ exitToTitle(); return; } if(lookViewR&&hit(lookViewR)){ toggleLookView(); return; } if(lookGoR&&hit(lookGoR)){ startLv=lookIdx; startNew(); return; } for(var ldi=0;ldi<lookDevR.length;ldi++) if(hit(lookDevR[ldi])){ if(lookDevR[ldi].drag){ devDragPend={r:lookDevR[ldi],drag:lookDevR[ldi].drag,x:mx,y:my}; devDragOn=false; return; } lookDevR[ldi].f(); return; } var lg2=lkGeo(); if(DEVH&&DEVH.set&&mx>=lg2.x&&mx<=lg2.x+W*lg2.s&&my>=lg2.y&&my<=lg2.y+H*lg2.s){ devSel=devPick((mx-lg2.x)/lg2.s,(my-lg2.y)/lg2.s); return; } /* dev: click an obstacle to select it */ lookStage(bgJump(mx<W/2?-1:1)); return; }
     if(e.button===2) e.preventDefault();
+    if((tutOkR||tutCloseR)&&e.button===0){ track(e); if(tutOkR&&hit(tutOkR)){ tutBoardOk(); return; } if(tutCloseR&&hit(tutCloseR)){ tutCloseBoard(); return; } } // tutorial board: GOT IT / CLOSE
     shiftDown=e.shiftKey; if(e.pointerType==='mouse'&&!locked()&&(state==='tee'||state==='play')&&cv.requestPointerLock){ try{ var pr=cv.requestPointerLock(); if(pr&&pr.catch) pr.catch(function(){}); }catch(x){} cv.focus(); return; } /* first click only captures the mouse (bar), no hit/charge */ dragTo(e); cv.focus();
     if(state==='over'){ if(overT>40){ if(hit(overR.retry)) overRetry(); else if(hit(overR.map)) overMap(); } return; }
     if(state==='title'){ if(hit(menuR.trash)){ trashClick(); return; } var mi2=menuItems(); for(var q2=0;q2<mi2.length;q2++) if(hit(menuR['m'+q2])){ menuSel=q2; mi2[q2].f(); return; } return; }
@@ -1197,9 +1254,9 @@
   // also detect release when the mouse leaves the field while charging or pointer lock kicks in
   window.addEventListener('pointerup',function(e){ devDrop(); shopDrag=false; if(e.button===0&&state==='tee') press('s',0); });
   window.addEventListener('mouseup',function(e){ if(e.button===0&&state==='tee') press('s',0); });
-  window.addEventListener('blur',function(){ teeHeld=false; press('s',0); press('l',0); press('r',0); });
-  cv.addEventListener('pointercancel',function(){ teeHeld=false; press('s',0); press('l',0); press('r',0); });
-  cv.addEventListener('pointerleave',function(){ press('l',0); press('r',0); });
+  window.addEventListener('blur',function(){ teeHeld=false; press('s',0); press('l',0); press('r',0); if(!locked()){ mouseIn=false; devTipTxt=''; devTipThumb=null; } });
+  cv.addEventListener('pointercancel',function(){ teeHeld=false; press('s',0); press('l',0); press('r',0); if(!locked()){ mouseIn=false; devTipTxt=''; devTipThumb=null; } });
+  cv.addEventListener('pointerleave',function(){ press('l',0); press('r',0); if(!locked()){ mouseIn=false; devTipTxt=''; devTipThumb=null; } }); // leave the canvas: hide the in-game cursor and tooltips
   game.querySelectorAll('[data-k]').forEach(function(b){
     ['pointerdown'].forEach(function(t){ b.addEventListener(t,function(e){ e.preventDefault(); press(b.dataset.k,1); }); });
     ['pointerup','pointerleave','pointercancel'].forEach(function(t){ b.addEventListener(t,function(){ press(b.dataset.k,0); }); });
@@ -1243,7 +1300,7 @@
     golf:'repeating-linear-gradient(90deg,#1f6a2a 0 20px,#267a32 20px 40px)'};
   function setBorder(){ var k=state==='title'?(tbShow||''):(LV().scene||''); if(k===bdrK) return; bdrK=k; var bg=BORD[k]||'#000'; // whole play area incl. the region above/below the field
     view.style.background=bg; game.style.setProperty('--bd',bg); }
-  var tutMem=-1, shopMem=null, inMapPick=false; var discoOn=false; function step(){ try{ var lk0=state==='look'?lookIdx:0; if(lk0!==lookSaved){ lookSaved=lk0; if(lk0) localStorage['golfLook_'+mode]=lk0; else localStorage.removeItem('golfLook_'+mode); } }catch(e){} if(cheat.disco){ discoOn=true; if(tick%6===0){ var t0=C[2]; C[2]=C[3]; C[3]=C[4]; C[4]=C[5]; C[5]=C[8]; C[8]=C[9]; C[9]=C[13]; C[13]=C[14]; C[14]=t0; } } else if(discoOn){ discoOn=false; C=paletteFor(actv.style).slice(); } stepCore(); checkSecrets(); if(bossWinPend&&state==='play'&&--bossWinT<=0) resolveBossWin(); apGuard(); setBorder(); if(tut&&state==='title') tut=0; try{ var tv=tut&&state!=='map'?tut:0; if(tv!==tutMem){ tutMem=tv; sessionStorage['golfTut_'+mode]=tv; } }catch(e){} if(tut&&state==='play'&&skipT>0) skipT--; if(tut&&state==='tee') tutTeeT++; else if(tut&&state==='play') tutPlayT++; if(tutHelpT>0) tutHelpT--; try{ var shk=(state==='shop'&&shopFrom==='title')?shopTab+','+sel:''; if(shk!==shopMem){ shopMem=shk; sessionStorage['golfShopT_'+mode]=shk; } }catch(e){} var mp=state==='map'&&mapPick; if(mp!==inMapPick){ inMapPick=mp; try{ sessionStorage['golfMap_'+mode]=mp?'1':'0'; }catch(e){} } if(mp){ try{ sessionStorage['golfMapSel_'+mode]=mapSel; if(mapT>2&&!mapRestApply) sessionStorage['golfMapPg_'+mode]=Math.round(mapScroll/W); /* not before the restored page was applied, else F5 overwrites it with page 0 */ sessionStorage['golfTutSel_'+mode]=tutSel; }catch(e){} } var ig=!ambient&&(state==='tee'||state==='play'||(state==='shop'&&shopFrom!=='title')); if(ig!==inGm&&(ig||state==='title'||state==='map')){ inGm=ig; try{ sessionStorage['golfIn_'+mode]=ig?'1':'0'; }catch(e){} } } // remembers: refresh during play restarts the level
+  var tutMem=-1, shopMem=null, inMapPick=false; var discoOn=false; function step(){ try{ var lk0=state==='look'?lookIdx:0; if(lk0!==lookSaved){ lookSaved=lk0; if(lk0) localStorage['golfLook_'+mode]=lk0; else localStorage.removeItem('golfLook_'+mode); } }catch(e){} if(cheat.disco){ discoOn=true; if(tick%6===0){ var t0=C[2]; C[2]=C[3]; C[3]=C[4]; C[4]=C[5]; C[5]=C[8]; C[8]=C[9]; C[9]=C[13]; C[13]=C[14]; C[14]=t0; } } else if(discoOn){ discoOn=false; C=paletteFor(actv.style).slice(); } stepCore(); checkSecrets(); if(bossWinPend&&state==='play'&&--bossWinT<=0) resolveBossWin(); apGuard(); setBorder(); if(tut&&state==='title') tut=0; try{ var tv=tut&&state!=='map'?tut:0; if(tv!==tutMem){ tutMem=tv; sessionStorage['golfTut_'+mode]=tv; } }catch(e){} if(tut&&state==='play'&&skipT>0&&!tutFocus()) skipT--; /* the skip countdown waits while the board is in focus */ if(tut&&state==='tee') tutTeeT++; else if(tut&&state==='play') tutPlayT++; if(tutHelpT>0) tutHelpT--; try{ var shk=(state==='shop'&&shopFrom==='title')?shopTab+','+sel:''; if(shk!==shopMem){ shopMem=shk; sessionStorage['golfShopT_'+mode]=shk; } }catch(e){} var mp=state==='map'&&mapPick; if(mp!==inMapPick){ inMapPick=mp; try{ sessionStorage['golfMap_'+mode]=mp?'1':'0'; }catch(e){} } if(mp){ try{ sessionStorage['golfMapSel_'+mode]=mapSel; if(mapT>2&&!mapRestApply) sessionStorage['golfMapPg_'+mode]=Math.round(mapScroll/W); /* not before the restored page was applied, else F5 overwrites it with page 0 */ sessionStorage['golfTutSel_'+mode]=tutSel; }catch(e){} } var ig=!ambient&&(state==='tee'||state==='play'||(state==='shop'&&shopFrom!=='title')); if(ig!==inGm&&(ig||state==='title'||state==='map')){ inGm=ig; try{ sessionStorage['golfIn_'+mode]=ig?'1':'0'; }catch(e){} } } // remembers: refresh during play restarts the level
   function stepCore(){
     if(paused) return;
     if(state==='victory'){ tick++; return; } if(state==='trans'){ tick++; transT++; if(transT>=TRANS_LEN){ state='tee'; saveGame(); } return; }
@@ -1285,11 +1342,11 @@
     if(state==='play'||state==='tee'){ if(Math.abs(barVel)>1){ var ocSg=barVel>0?1:-1; if(ocLast&&ocSg!==ocLast&&tick-ocTk<24) ocM=Math.min(1,ocM+0.16); ocLast=ocSg; ocTk=tick; } /* direction change of a fast movement, counted within 24 ticks of the previous fast move */ ocM=Math.max(0,ocM-0.005); if(ocT>0) ocT--; else if(ocM>=0.95){ ocT=420; ocM=0; msg=L('OVERCHARGED!'); msgT=70; shake=Math.max(shake,4); burst(cx+co,fl[0].py,8,14); } } else { ocM=0; ocT=0; }
     // trampoline bar: both ends fixed, the middle bends upward. Hold key = charge, release = hit
     if(stunT>0) stunT--;
-    var kh=(K.l||K.r||(K.s&&state==='play'))&&stunT<=0, tt=0, kk=0.2, wmax=1.2, told=bulge;
+    var kh=(K.l||K.r||(K.s&&state==='play'))&&stunT<=0, tt=0, kk=0.2, wmax=1.2, told=bulge; if(tutLesson()==='right'&&K.r&&chV>0.3) tutSuccess();
     if(state!=='tee'){
       if(kh){ if(strikeT>0){ strikeT=0; chV=0; } if(Math.abs(mdy)>0.5) manualCh=true; if(manualCh) chS=Math.max(-1,Math.min(1,chS+mdy*msens*0.006)); else chS=(chS<0?-1:1)*Math.min(1,Math.abs(chS)+0.022); chV=Math.abs(chS); mdy=0; wasHeld=true; tt=-14*chS; } /* signed: mouse down = bowl, mouse up = arch; tension is the magnitude */ // charging: middle bulges downward (bowl)
       else { manualCh=false; mdy=0; chS=0; }
-      if(!kh&&wasHeld){ wasHeld=false; ghostFire=Math.max(0.15,chV); var fullC=chV>=0.99; strikeP=Math.max(0.15,chV); strikeT=12; chV=0; capB=2*strikeP*(1+0.25*powT)+(fullC?1.5:0); /* full tension: faster ball */ }
+      if(!kh&&wasHeld){ wasHeld=false; ghostFire=Math.max(0.15,chV); var fullC=chV>=0.99; strikeP=Math.max(0.15,chV); if(tutLesson()==='charge'&&chV>0.3) tutSuccess(); strikeT=12; chV=0; capB=2*strikeP*(1+0.25*powT)+(fullC?1.5:0); /* full tension: faster ball */ }
       if(strikeT>0){ strikeT--; tt=6+16*strikeP; kk=0.4; wmax=(2+3*strikeP)*(1+0.12*powT); swingP=strikeP; } else swingP=0;
     } else { chV=0; wasHeld=false; // tee: bar bends downward while charging, snaps up on launch
       if(teeHeld) tt=-14*power;
@@ -1302,7 +1359,7 @@
       if(mouseIn&&K.s&&(!aimKey||mx!==aimMx||my!==aimMy)){ aimKey=false; aim=Math.max(-1.2,Math.min(1.2,Math.atan2(mx-ball.x,ball.y-my))); }
       if(mouseIn&&K.s) power=Math.max(0.1,Math.min(1,Math.hypot(mx-ball.x,my-ball.y)/150)); // distance mouse-ball = power (150px = max)
       if(K.s) teeHeld=true;
-      else if(teeHeld){ teeHeld=false; strikeT=12; strikeP=power; strokes++; var sp=launchSp(power); ball.vx=Math.sin(aim)*sp; ball.vy=-Math.cos(aim)*sp; ball.e=1; ball.nb=true; state='play'; power=0; }
+      else if(teeHeld){ if(tutLesson()==='charge') tutSuccess(); teeHeld=false; strikeT=12; strikeP=power; strokes++; var sp=launchSp(power); ball.vx=Math.sin(aim)*sp; ball.vy=-Math.cos(aim)*sp; ball.e=1; ball.nb=true; state='play'; power=0; }
       return;
     }
     phys(true);
@@ -1324,7 +1381,7 @@
       var dx=x2-x1, dy=y2-y1, l2=dx*dx+dy*dy||1, t=Math.max(0,Math.min(1,((ball.x-x1)*dx+(ball.y-y1)*dy)/l2)), qx=x1+dx*t, qy=y1+dy*t, ex=ball.x-qx, ey=ball.y-qy, d=Math.hypot(ex,ey);
       if(d<R+th+1&&d>0){ ball.hc=0; ball.imp=tick; if(ocT>0&&mode==='breakout') ball.e=1; /* overcharged bar: full energy on contact */ var nx=ex/d, ny=ey/d; ball.x=qx+nx*(R+th+1); ball.y=qy+ny*(R+th+1);
         var uu=(qx-c)/L, vsy=-bv*(1-uu*uu), rx=ball.vx, ry=ball.vy-vsy, dn=rx*nx+ry*ny;
-        if(bowl&&chV>0.3&&(K.l||K.r||K.s)&&!ball.held&&!ball.stk&&state==='play'){ if(!heldAny()) aim=0; ball.held=true; ball.hu=Math.max(-0.9,Math.min(0.9,uu)); ball.vx=ball.vy=0; burst(ball.x,ball.y,2,4); return; } // tensioned bar: ball sticks to the bowl
+        if(bowl&&chV>0.3&&(K.l||K.r||K.s)&&!ball.held&&!ball.stk&&state==='play'){ if(!heldAny()) aim=0; ball.held=true; if(tutLesson()==='catch') tutSuccess(); ball.hu=Math.max(-0.9,Math.min(0.9,uu)); ball.vx=ball.vy=0; burst(ball.x,ball.y,2,4); return; } // tensioned bar: ball sticks to the bowl
         var rolling=false;
         if(dn<0){ if(-dn<(bowl?3.4:1.6)){ rx-=dn*nx; ry-=dn*ny; rolling=true; } // slow: ball rolls along the curvature (ramp)
           else { var kr=bowl?1.2:1.9; rx-=kr*dn*nx; ry-=kr*dn*ny; } } // fast: trampoline bounce (bowl: restitution 0.2 = ball stays)
@@ -1350,6 +1407,17 @@
     if(ball.held){ if(state!=='play'){ ball.held=false; } else if((K.l||K.r||K.s)&&stunT<=0){ var uh=ball.hu; ball.x=cx+co+uh*fl[0].len/2; ball.y=fl[0].py-curB*(1-uh*uh)-ballR()-3; ball.vx=ball.vy=0; ball.ca=Math.max(-1,Math.min(1,Math.atan(2*curB*uh/(fl[0].len/2)))); return; }
       else { ball.held=false; var spL=launchSp(Math.max(0.15,strikeP))*(ocT>0?1.7:1), anL=Math.max(-1.3,Math.min(1.3,aim+(ball.ca||0))); ball.vx=Math.sin(anL)*spL; ball.vy=-Math.cos(anL)*spL; ball.e=1; ball.nb=true; burst(ball.x,ball.y,3,4); shake=2; return; } } // release: ball flies in the set direction
     if(ball.stk){ if(--ball.stT<=0) releaseSticky(ball,ball.stk); return; }   // sticks to the block: waits briefly, then splits
+    if(tutFocus()&&state==='play'&&tutLesson()==='catch'){ // catch practice: the shot comes back down from the top, only the bar is solid
+      ball.x+=ball.vx*BALL_SPEED; ball.y+=ball.vy*BALL_SPEED; if(ball.y<-10){ ball.x=cx+co+(rnd()-0.5)*40; ball.y=-6; ball.vx=0; ball.vy=2.6; } if(ball.x<6||ball.x>W-6) ball.vx=-ball.vx;
+      if(tutCloseR&&ball.x>tutCloseR.x-2&&ball.x<tutCloseR.x+tutCloseR.w+2&&ball.y>tutCloseR.y-2&&ball.y<tutCloseR.y+tutCloseR.h+2){ ball.vy=Math.abs(ball.vy); tutCloseBoard(); shake=5; }
+      if(ball.vy>0&&ball.y>150) barCollide(); if(main&&ball.y>H+8){ reset(); ballSpawnT=36; } else if(!main&&ball.y>H+8) ball.dead=true; return; }
+    if(tutFocus()&&state==='play'){ // the butler's board is in focus: the shot hits nothing, it flies out of the field and disappears
+      ball.x+=ball.vx*BALL_SPEED; ball.y+=ball.vy*BALL_SPEED; if(tutCloseR&&ball.x>tutCloseR.x-2&&ball.x<tutCloseR.x+tutCloseR.w+2&&ball.y>tutCloseR.y-2&&ball.y<tutCloseR.y+tutCloseR.h+2){ ball.vy=Math.abs(ball.vy); tutCloseBoard(); shake=5; } // the shot hits the close brick
+      var outF=ball.y<-12||ball.y>H+12||ball.x<-12||ball.x>W+12;
+      if(outF&&!ball.gone) ball.gone=tick; if(!main&&outF){ ball.dead=true; return; }
+      if(main&&ball.gone&&tick-ball.gone>100){ reset(); ballSpawnT=36; } // a few seconds later a new ball lies on the bar (with a spawn effect)
+      return; }
+    if(main&&ball.gone){ reset(); ballSpawnT=36; return; } // the board was closed while the shot was gone: new ball on the bar
     if(pw.F>0||cheat.energy){ ball.e=1; }
     if(cheat.drunk) ball.vx+=Math.sin(tick*0.09+ball.y*0.05)*0.07; // stagger
     if(cheat.trail&&(tick&1)) burst(ball.x,ball.y,1,[2,3,4,5,8,9,13,14][(tick>>1)&7]);
@@ -1409,7 +1477,7 @@
         hitE(); if(pw.M<=0) bounce(bx,by,0.8); o.hp-=(pw.M>0?2:1); o.fl=6; score+=mult()*10; addG(1); burst(ball.x,ball.y,1,11);
         if(o.hp<=0){ o.dead=true; score+=mult()*40*o.hp0; addG(5); burst(o.x+5,o.y+3,4,12); drop(o.x+5,o.y,0.2); } } });
     blocks=blocks.filter(function(q){ return !q.dead; });
-    if(tut&&main&&skipT>0){ var sk=skipRect(), skx=Math.max(sk.x,Math.min(ball.x,sk.x+sk.w)), sky=Math.max(sk.y,Math.min(ball.y,sk.y+sk.h)); if(Math.hypot(ball.x-skx,ball.y-sky)<R){ finishTut(); return; } } // shooting the SKIP block ends the tutorial
+    if(tut&&main&&skipT>0&&!tutFocus()){ var sk=skipRect(), skx=Math.max(sk.x,Math.min(ball.x,sk.x+sk.w)), sky=Math.max(sk.y,Math.min(ball.y,sk.y+sk.h)); if(Math.hypot(ball.x-skx,ball.y-sky)<R){ finishTut(); return; } } // shooting the SKIP block ends the tutorial
     if(!ball.stk) stickies.forEach(function(o){ if(o.dead||o.busy||ball.stk) return; var qx=Math.max(o.x,Math.min(ball.x,o.x+o.w)), qy=Math.max(o.y,Math.min(ball.y,o.y+o.h)), bx=ball.x-qx, by=ball.y-qy, bd=Math.hypot(bx,by);
       if(bd<R+0.5){ if(bd>0){ bx/=bd; by/=bd; } else { bx=0; by=-1; } ball.stk=o; o.busy=true; ball.stT=36; ball.sn=Math.atan2(by,bx); ball.x=qx+bx*(R+0.5); ball.y=qy+by*(R+0.5); ball.vx=ball.vy=0; o.fl=10; burst(ball.x,ball.y,2,o.c); score+=mult()*10; } });
     stickies=stickies.filter(function(q){ return !q.dead; });
@@ -1797,7 +1865,7 @@
     backR=null; if(mapPick){ backR={x:W-62,y:4,w:50,h:12}; bevel(backR.x,backR.y,backR.w,backR.h,hit(backR)?7:12,hit(backR)?8:11,15); txt(L('BACK'),backR.x+11,backR.y+4,1); if(mapNote) txtS(mapNote,mtx,6,2,1); else if(lastPick>=0) txt(L('LAST: STAGE ')+(lastPick+1),mtx,7,11); } if(mapPick){ loopR={x:W-62-4-70,y:4,w:70,h:12}; var lh=hit(loopR); bevel(loopR.x,loopR.y,loopR.w,loopR.h,lh?7:12,lh?8:11,15); box(loopR.x+3,loopR.y+3,7,7,0); box(loopR.x+4,loopR.y+4,5,5,loopPref?4:15); if(loopPref){ box(loopR.x+5,loopR.y+6,1,1,0); box(loopR.x+6,loopR.y+7,1,1,0); box(loopR.x+7,loopR.y+5,1,1,0); } txt('CLUSTER LOOP',loopR.x+13,loopR.y+4,loopPref?4:1); } else { loopR=null; var rt=L('ROUND ')+lap, rx0=W-14-rt.length*4; txtS(rt,rx0,6,1,1); if(loopG) txt('LOOP',rx0-24,7,8); }
     var shN=mapSh(108); g.save(); g.translate(shN,0);
     for(i=0;i<LEVELS.length-1;i++){ if(nodeX(i+1)-sc0<-4||nodeX(i)-sc0>W+4) continue; for(k=0;k<=12;k++){ var f=k/12; box(nodeX(i)-sc0+(nodeX(i+1)-nodeX(i))*f,nodeY(i)+(nodeY(i+1)-nodeY(i))*f,2,2,(mapPick?false:i<sMax)?4:11); } }
-    var secSt={}, cfgS=secCfg(); TABN.forEach(function(nm,t){ if(cfgS[t]&&cfgS[t].stage&&!tabsOpen[t]) secSt[+cfgS[t].stage]=true; });
+    var secSt={}, cfgS=secCfg(); TABN.forEach(function(nm,t){ if(cfgS[t]&&cfgS[t].stage&&(mapPick||!tabsOpen[t])) secSt[+cfgS[t].stage]=true; }); // mapPick: new run resets tabs, so always show ? for secret stages; in a run hide ? after that tab was unlocked
     for(i=0;i<LEVELS.length;i++){ var lv=LEVELS[i], x=(nodeX(i)-sc0)|0, y=nodeY(i)|0, done=mapPick?false:(i<=sMax&&i!==mapSel), cur=i===mapSel, hovN=mouseIn&&i===nodeAt(); if(x<-14||x>W+14) continue;
       var nr=lv.boss?10:8, lk=mapPick&&i>=unlockedStages(); if(lk) g.globalAlpha=0.28; if(lv.boss) bossLM(lv.scene,x,y-nr-22); else LM(lv.name,x,y-nr-4); g.globalAlpha=1; if(lv.boss){ disc(x,y,nr+3,lk?12:2); txt('BOSS',x-8,y+nr+5,lk?11:2); } if(hovN){ disc(x,y,nr+3,(tick>>2)&1?4:1); disc(x,y,nr+2,0); disc(x,y,nr+1,0); } disc(x,y,nr+1,0); disc(x,y,nr,lk?(hovN?11:12):(hovN?4:(done?SCC[lv.scene]:(cur?4:(mapPick?SCC[lv.scene]:12)))));
       if(done){ box(x-3,y,2,2,0); box(x-1,y+2,2,2,0); box(x+1,y,2,2,0); box(x+3,y-2,2,2,0); }
@@ -2015,7 +2083,6 @@
     macDX=macSp?Math.round(pxAt(macSp.base))-Math.round(pxAt(H*0.3)):0; g.save(); if(state==='trans'&&prevSceneN!==scene){ g.beginPath(); g.rect(Math.round((1-tE)*W),0,W,H); g.clip(); } g.translate((state==='trans'?0:Math.round(pxAt(H*0.3)))-bgOffV,0); var wS0=W; W=BGW; bgAnim(); W=wS0; g.restore();
     if(scene==='cozy'&&state!=='trans'){ // tea room: the room moves flat, the floor in perspective; the view outside (sky, moon) stays; only the window bars move with the room
       var cwx=BGW-78-bgOff, cwy=26, cso=Math.round(pxAt(cwy+30)); g.save(); g.beginPath(); g.rect(cwx+3,cwy+3,50,58); g.clip(); g.drawImage(bgc,0,0); box(cwx+27+cso,cwy+3,2,58,10); box(cwx+3,cwy+31,50,2,10); g.restore(); }
-    if(tut===1&&state!=='title') drawTutScreens(); // big wall screens that show how to charge the bar
     box(0,0,W,4,12); box(0,0,4,H,12); box(W-4,0,4,H,12);
     box(0,0,W,1,11); box(0,0,1,H,11); box(W-1,0,1,H,11);
     g.save(); if(tE<1) g.translate(Math.round((1-tE)*W),0); // new stage slides in from the right
@@ -2041,21 +2108,22 @@
     bumpers.forEach(function(b){ if(psxOn) psxBumper(b); else drawBumper(b);
       if(special(b)){ var rc=(tick>>2)&1?4:3; for(var a=0;a<16;a++) box((b.x|0)+Math.round(Math.cos(a*0.3927)*(b.r+3)),(b.y|0)+Math.round(Math.sin(a*0.3927)*(b.r+3)),1,1,rc); }
       for(var k=0;k<b.hp0-b.hp;k++) for(var i=-b.r+2;i<b.r-1;i+=2) box((b.x|0)+i,(b.y|0)+((i*(k+2))%(b.r-1)),1,1,0); }); // cracks
-    if(tut){ if(skipT>0){ var sr=skipRect(), sb=(tick>>(skipT<150?2:4))&1; box(sr.x-1,sr.y-1,sr.w+2,sr.h+2,0); box(sr.x,sr.y,sr.w,sr.h,sb?4:3); box(sr.x,sr.y,sr.w,1,1); txt(L('SKIP'),sr.x+((sr.w-16)>>1),sr.y+3,0); }
+    if(tut){ if(skipT>0&&!tutFocus()){ var sr=skipRect(), sb=(tick>>(skipT<150?2:4))&1; box(sr.x-1,sr.y-1,sr.w+2,sr.h+2,0); box(sr.x,sr.y,sr.w,sr.h,sb?4:3); box(sr.x,sr.y,sr.w,1,1); txt(L('SKIP'),sr.x+((sr.w-16)>>1),sr.y+3,0); }
       txt(L('TUTORIAL')+' '+tut+'/'+TUT.length,7,11,0); txt(L('TUTORIAL')+' '+tut+'/'+TUT.length,6,10,4); if(!tutSay()){ var th=(state==='tee'?L('AIM WITH MOUSE - HOLD CLICK, RELEASE'):TUT[tut-1].hint); txt(th,7,19,0); txt(th,6,18,1); } }
     drawBoss();
     parts.forEach(function(q){ box(q.x,q.y,2,2,q.c); });
     // trampolines / slingshots
     guides.forEach(function(g2){ if(g2.off) return; var fl2=g2.flash>0; if(fl2) g2.flash--;
       for(var i=0;i<=36;i++){ box(g2.x1+(g2.x2-g2.x1)*i/36, g2.y1+(g2.y2-g2.y1)*i/36, 3,3,fl2?1:(g2.pool&&!cheat.pools&&pw.T<180&&((tick>>3)&1)?12:g2.glow>0?4:(g2.hp<g2.hp0?11:g2.c))); } if(g2.glow>0) g2.glow--; });
-    if(chV>0){ var gx0=(cx+co-30)|0; box(gx0,H-9,60,4,12); box(gx0+1,H-8,Math.floor(58*chV),2,chV>0.7?2:(chV>0.35?3:4)); }
-    if(ocM>0||ocT>0){ var og0=(cx+co-30)|0, ov=ocT>0?ocT/420:ocM; box(og0,H-14,60,4,12); box(og0+1,H-13,Math.floor(58*ov),2,ocT>0?(tick&1?1:14):14); }
+    function drawGauges(){ if(chV>0){ var gx0=(cx+co-30)|0; box(gx0,H-9,60,4,12); box(gx0+1,H-8,Math.floor(58*chV),2,chV>0.7?2:(chV>0.35?3:4)); }
+      if(ocM>0||ocT>0){ var og0=(cx+co-30)|0, ov=ocT>0?ocT/420:ocM; box(og0,H-14,60,4,12); box(og0+1,H-13,Math.floor(58*ov),2,ocT>0?(tick&1?1:14):14); } }
+    drawGauges();
     if(saver) box(6,H-3,W-12,2,(tick>>2)&1?4:3);
     caps.forEach(drawCap);
     if(DEVH&&devSel&&state==='look'){ var so=devObjs(devSel.k)[devSel.i]; if(so) devOutline(so,(tick>>2)&1?14:1); } // selected obstacle
     if(DEVH&&DEVH.mark&&DEVH.mark()) secObjs.forEach(function(sc){ var o=sc.o, mc=(tick>>3)&1?9:13, bb2=devBox(o); devOutline(o,mc); txt(typeof sc.t==='string'?'BG '+sc.t.slice(3).toUpperCase():TABN[sc.t],Math.round(bb2.x-bb2.w),Math.round(bb2.y-bb2.h-7),mc); }); // dev mode: shows where the secrets sit
     // trampoline bar
-    (function(){ var c=cx+co, L=fl[0].len/2, y0=fl[0].py, col=state==='win'?[4,3,1][(tick>>2)%3]:(ocT>0)?(tick&1?1:14):(stunT>0&&((tick>>2)&1))?2:(chV>0.7?2:(chV>0.35?4:3));
+    function drawBarNow(){ var c=cx+co, L=fl[0].len/2, y0=fl[0].py, col=state==='win'?[4,3,1][(tick>>2)%3]:(ocT>0)?(tick&1?1:14):(stunT>0&&((tick>>2)&1))?2:(chV>0.7?2:(chV>0.35?4:3));
       if(tut){ // tutorial: the bar is a serving tray (silver, raised rim, two handles); behaviour unchanged
         for(var x=-L;x<=L;x++){ var u=x/L, y=y0-bulge*(1-u*u), ax=Math.abs(x); // tray tilted towards the viewer: far rim (shorter), the inner surface, the near rim and its shadow
           if(ax<=L-4) box(c+x-1,y-3,3,1,1); if(ax<=L-2) box(c+x-1,y-2,3,1,12); box(c+x-1,y-1,3,2,ax<L*0.45?col:11); box(c+x-1,y+1,3,1,1); box(c+x-1,y+2,3,1,12); box(c+x-1,y+3,3,1,0); }
@@ -2065,13 +2133,12 @@
       else {
       for(var x=-L;x<=L;x++){ var u=x/L, y=y0-bulge*(1-u*u); box(c+x-1,y-1,3,4,col); box(c+x-1,y-1,3,1,chV>0?1:4); if(ocT>0&&((tick+x)&7)===0) box(c+x-1,y-3-((tick*3+x)&3),1,2,1); }
       box(c-L-3,y0-2,5,10,12); box(c-L-3,y0-2,5,1,11); box(c+L-2,y0-2,5,10,12); box(c+L-2,y0-2,5,1,11); 
-      } })();
+      } }
+    drawBarNow();
     // tee + aim + power
-    if(state==='tee'){
-      box(cx-3,176,6,1,10);
-      if(teeHeld||K.s){ aimLine(ball.x,ball.y,aim,power,7); // preview: path after 1 s (60 ticks)
-      box(7,H-9,54,7,0); box(8,H-8,52,5,12); var pseg=Math.round(power*10); for(var pk=0;pk<10;pk++) if(pk<pseg) box(9+pk*5,H-7,4,3,pk>6?2:(pk>3?4:3)); if(pseg>=10&&(tick>>2)&1) box(8,H-8,52,5,1); txt('POWER',64,H-9,11); }
-    }
+    function drawTeeAim(){ if(state==='tee'&&(teeHeld||K.s)){ aimLine(ball.x,ball.y,aim,power,7); // preview: path after 1 s (60 ticks)
+      box(7,H-9,54,7,0); box(8,H-8,52,5,12); var pseg=Math.round(power*10); for(var pk=0;pk<10;pk++) if(pk<pseg) box(9+pk*5,H-7,4,3,pk>6?2:(pk>3?4:3)); if(pseg>=10&&(tick>>2)&1) box(8,H-8,52,5,1); txt('POWER',64,H-9,11); } }
+    if(state==='tee'){ box(cx-3,176,6,1,10); drawTeeAim(); }
     if(mode==='breakout'&&state==='play'){ drawCharge(ball); extras.forEach(drawCharge); }
     if(mode==='breakout'&&state==='play'){ box(W-58,H-8,50,5,12); box(W-57,H-7,Math.floor(48*ball.e),3,ball.e>0.5?14:3); }
     if(dbgCol){ // F3 debug: outline of all real collision shapes (magenta); wall limits dashed
@@ -2088,6 +2155,7 @@
       box(w.x-hw+2,w.y+3+((th-2)>>1),w.w-4,1,c2); }); // thin trail
     extras.forEach(function(e){ if(e.caught&&e.held) disc(e.x|0,e.y|0,Math.ceil(ballR())+1,(tick>>2)&1?4:3); drawBallAt(e.x,e.y,e.caught?2:14); });
     if(state!=='capt'&&state!=='look'&&!(ball.swal>0)){ drawBallAt(ball.x,ball.y,1); }
+    if(!tutFocus()&&ballSpawnT>0) drawSpawnFx();
     g.restore();
     if(state==='win'){ var wx=ball.x|0, wy=ball.y|0, wr=8+((tick>>2)&1), wa;
       for(wa=0;wa<12;wa++) box(wx+Math.round(Math.cos(wa*0.5236+tick*0.12)*wr)-1,wy+Math.round(Math.sin(wa*0.5236+tick*0.12)*wr)-1,2,2,[4,3,1][wa%3]);
@@ -2099,15 +2167,19 @@
     txt(mode==='golf'?L('HOLE ')+hole:'LEVEL '+level,3,2,1); if(mode==='golf') txt(L('STR ')+strokes,(cx-10)|0,2,4); else { var nh=Math.max(0,lives), shown=Math.min(nh,5), hx0=((cx-(shown*9-2)/2)|0); for(var hi=0;hi<shown;hi++) for(var hy=0;hy<6;hy++) for(var hxx=0;hxx<7;hxx++) if(HEART[hy][hxx]==='1') box(hx0+hi*9+hxx,2+hy,1,1,2); if(nh>5) txt('+'+(nh-5),hx0+5*9,3,2); } // lives as heart icons txt(String(score).padStart(5,'0'),W-42,2,1); if(loopG) txt('LOOP',3,9,8);
     var pk=[]; for(var hk in pw) if(pw[hk]>0) pk.push(hk); var hx=Math.round(cx-pk.length*9+1); pk.forEach(function(k2){ drawPuRing(k2,hx,H-19,pw[k2]/PU[k2].d); hx+=18; }); // status effects at the bottom center
     var gx=W-46-String(gold).length*4-8; disc(gx,5,3,4); box(gx-1,4,2,2,3); txt(String(gold),gx+6,2,4); // gold piece instead of G
-    if(state==='play'&&heldAny()){ [mainBall].concat(extras).filter(function(b){ return b.held; }).forEach(function(hb){ var pw2=Math.max(0.15,chV), pa2=Math.max(-1.3,Math.min(1.3,aim+(hb.ca||0))); aimLine(hb.x,hb.y,pa2,Math.min(1,pw2),9,true); });
+    function drawHeldAims(){ if(state==='play'&&heldAny()){ [mainBall].concat(extras).filter(function(b){ return b.held; }).forEach(function(hb){ var pw2=Math.max(0.15,chV), pa2=Math.max(-1.3,Math.min(1.3,aim+(hb.ca||0))); aimLine(hb.x,hb.y,pa2,Math.min(1,pw2),9,true); });
       // where two trajectories cross, a crosshair marks the point
       var hbs=[mainBall].concat(extras).filter(function(b){ return b.held; }), rays=hbs.map(function(hb){ var an=Math.max(-1.3,Math.min(1.3,aim+(hb.ca||0))); return {x:hb.x,y:hb.y,dx:Math.sin(an),dy:-Math.cos(an),len:launchSp(Math.min(1,Math.max(0.15,chV)))*60}; });
       for(var ra=0;ra<rays.length;ra++) for(var rb=ra+1;rb<rays.length;rb++){ var A=rays[ra], B=rays[rb], den=A.dx*B.dy-A.dy*B.dx; if(Math.abs(den)<0.02) continue; var ex=B.x-A.x, ey=B.y-A.y, ta=(ex*B.dy-ey*B.dx)/den, tb=(ex*A.dy-ey*A.dx)/den;
         if(ta>8&&tb>8&&ta<A.len&&tb<B.len){ var ix=Math.round(A.x+A.dx*ta), iy=Math.round(A.y+A.dy*ta); if(ix>4&&ix<W-4&&iy>14&&iy<H-4){ var cc=(tick>>2)&1?4:2, rr=5; for(var an2=0;an2<16;an2++) box(Math.round(ix+Math.cos(an2*0.3927)*rr),Math.round(iy+Math.sin(an2*0.3927)*rr),1,1,cc);
-          box(ix-9,iy,5,1,cc); box(ix+5,iy,5,1,cc); box(ix,iy-9,1,5,cc); box(ix,iy+5,1,5,cc); box(ix-1,iy-1,3,3,0); box(ix,iy,1,1,1); } } } } // trajectory of every ball stuck on the bar
+          box(ix-9,iy,5,1,cc); box(ix+5,iy,5,1,cc); box(ix,iy-9,1,5,cc); box(ix,iy+5,1,5,cc); box(ix-1,iy-1,3,3,0); box(ix,iy,1,1,1); } } } } } // trajectory of every ball stuck on the bar
+    drawHeldAims();
     if(locked()&&state!=='play'&&state!=='capt'){ drawCursor(); }
     if(state==='look') g.restore();
     if(tut&&tutSay()&&(state==='tee'||state==='play')) drawBubble(tutSay()); // speech bubble above all game objects
+    if(tutFocus()&&(state==='tee'||state==='play')){ // until the player confirmed: the level is dimmed, only the butler, the bar (+ ball) and the board stay lit
+      var dimA=tutBoard===2?1-Math.min(1,tutBoardT/20):Math.min(1,tutEnterT/30); g.fillStyle='rgba(0,0,0,'+(0.74*dimA).toFixed(3)+')'; g.fillRect(0,0,W,H);
+      drawBarNow(); drawTeacher(true); drawTutBoard(); drawBallAt(ball.x,ball.y,1); extras.forEach(function(e2){ drawBallAt(e2.x,e2.y,e2.caught?2:14); }); drawSpawnFx(); drawGauges(); drawTeeAim(); drawHeldAims(); if(tutSay()) drawBubble(tutSay()); } // the ball (with its spawn effect), the aim line and the tension meters lie in front of the board
     if(state==='shop') drawShop(); else if(state==='title') drawTitle(); else if(state==='map') drawMap(); else if(state==='look') drawLook(); else if(state==='over') drawOver(); else if(state==='victory') drawVictory();
     if(paused) drawPause();
     if(ambient&&ambFull&&ambT<420) txt(L('AMBIENCE - ESC = BACK').replace('ESC',kLab('back')),W-102,13,(tick>>4)&1?1:11);

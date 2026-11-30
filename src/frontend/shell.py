@@ -20,7 +20,7 @@ def shell(title, body, nav_items, theme_name, theme_css, effects=(), main_class=
     links = "".join(f'<link rel="stylesheet" href="{s}">' for s in STYLES)
     cls = f' class="{main_class}"' if main_class else ""
     return (
-        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         f"<title>{html.escape(title)}</title>{links}</head>"
         f'<body class="theme-{theme_name} {" ".join(effects)}" style="{theme_css}">'
         f'<aside><a id="sb-home" href="/" title="Home" aria-label="Home">{HOME_ICON}</a>'

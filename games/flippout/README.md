@@ -18,6 +18,8 @@ Open `games/flippout/index.html` in a browser (or run `python3 -m http.server` i
 ## Controls
 Mouse: aim at the tee, move the bar in play, hold click to charge a hit. In menus the **left** click confirms and the **right** click goes back. Keyboard: **A/D or arrows** = flight direction / bar, **Space** = charge and release, `P` pause / back, `B` shop, `Tab` autopilot, `F2` hide frame, `H` tutorial help.
 
+**Tablet / touch:** tap menu entries. At the tee, put a finger down and drag to aim (distance to the ball = power), lift to shoot. In play, dragging moves the bar; hold the finger still (~0.2 s) or put down a second finger to charge, lift to strike. The pad below the field has **II** (pause in play, back in menus; the pause menu at the tee also offers the shop), **◀ FLIPPER**, **HIT** and **FLIPPER ▶**. Switching apps pauses a running game. Pause menu > Settings has **TOUCH SPEED**, **TOUCH AIM** (DIRECT = the finger is the target, SLINGSHOT = pull back from where you touched, the shot flies the opposite way) and **BAR DIRECTION** (NORMAL / INVERTED).
+
 All keyboard shortcuts can be rebound: pause menu > Settings > Keys (two keys per action, saved in `localStorage.golfKeys2`). Esc only releases the mouse.
 
 ## Gameplay notes
